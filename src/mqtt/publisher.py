@@ -46,7 +46,7 @@ def executar(
 
 def main(argv: Sequence[str] | None = None) -> int:
     analisador = argparse.ArgumentParser(
-        description="Publica leituras virtuais no mesmo tópico usado pelo ESP32"
+        description="Publica leituras virtuais no mesmo tópico usado pelo ESP32-C6"
     )
     analisador.add_argument("--broker", default="127.0.0.1")
     analisador.add_argument("--mqtt-port", type=int, default=1883)
