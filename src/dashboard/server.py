@@ -112,12 +112,21 @@ def executar(
     porta_mqtt: int,
     topico: str,
     arquivo_dados: Path,
+    dispositivo: str | None = None,
+    porta_serial: str | None = None,
 ) -> None:
-    consumidor: ConsumidorMQTT | None = None
+    consumidor = None
     if fonte == "virtual":
         origem: SensorAmbientalVirtual | RepositorioLeituras = SensorAmbientalVirtual(
             identificador="sensor-sala-01",
             local="Sala de Aula",
+        )
+    elif fonte == "serial":
+        from src.integracao.serial import ConsumidorSerial
+
+        origem = RepositorioLeituras()
+        consumidor = ConsumidorSerial(
+            porta_serial, origem, arquivo_dados, dispositivo or "esp32-c6-sala-01"
         )
     else:
         origem = RepositorioLeituras()
@@ -127,8 +136,8 @@ def executar(
             porta=porta_mqtt,
             topico=topico,
             arquivo_historico=arquivo_dados,
+            dispositivo=dispositivo,
         )
-        consumidor.iniciar()
 
     servidor = ThreadingHTTPServer((host, porta), criar_manipulador(origem))
 
@@ -137,6 +146,8 @@ def executar(
     print("Pressione Ctrl+C para encerrar.")
 
     try:
+        if consumidor is not None:
+            consumidor.iniciar()
         servidor.serve_forever()
     except KeyboardInterrupt:
         print("\nServidor encerrado.")
@@ -152,19 +163,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     analisador.add_argument("--port", type=int, default=8000)
     analisador.add_argument(
         "--source",
-        choices=("mqtt", "virtual"),
+        choices=("mqtt", "serial", "virtual"),
         default="mqtt",
         help="origem das leituras exibidas no dashboard",
     )
+    analisador.add_argument("--serial-port", help="Porta USB do ESP32-C6, como /dev/cu.usbmodem21301")
     analisador.add_argument("--broker", default="127.0.0.1")
     analisador.add_argument("--mqtt-port", type=int, default=1883)
     analisador.add_argument("--topic", default="cidade/sala-01/ambiente")
+    analisador.add_argument("--device-id", help="Aceita apenas o identificador informado no MQTT")
     analisador.add_argument(
         "--data-file",
         type=Path,
-        default=Path("data/leituras-mqtt.jsonl"),
     )
     argumentos = analisador.parse_args(argv)
+    if argumentos.source == "serial" and not argumentos.serial_port:
+        analisador.error("--source serial exige --serial-port")
+    arquivo_dados = argumentos.data_file or Path(f"data/leituras-{argumentos.source}.jsonl")
 
     executar(
         argumentos.host,
@@ -173,7 +188,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         argumentos.broker,
         argumentos.mqtt_port,
         argumentos.topic,
-        argumentos.data_file,
+        arquivo_dados,
+        argumentos.device_id,
+        argumentos.serial_port,
     )
     return 0
 

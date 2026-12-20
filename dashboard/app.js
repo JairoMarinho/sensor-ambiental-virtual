@@ -15,10 +15,15 @@ const elementos = {
   linha: document.querySelector("#linha-grafico"),
   pontos: document.querySelector("#pontos-grafico"),
   historico: document.querySelector("#historico"),
+  escalaMax: document.querySelector("#escala-max"),
+  escalaMeio: document.querySelector("#escala-meio"),
+  escalaMin: document.querySelector("#escala-min"),
 };
 
 function formatarSituacao(situacao) {
-  return situacao.replaceAll("_", " ");
+  const nomes = { confortavel: "Confortável", umidade_alta: "Umidade alta",
+    umidade_baixa: "Umidade baixa", calor: "Calor", frio: "Frio" };
+  return nomes[situacao] ?? "Sem classificação";
 }
 
 function desenharGrafico() {
@@ -29,11 +34,16 @@ function desenharGrafico() {
   const baseY = 185;
   const altura = 165;
   const passo = estado.leituras.length === 1 ? 0 : largura / (estado.leituras.length - 1);
+  const temperaturas = estado.leituras.map((leitura) => leitura.temperatura_c);
+  const minimo = Math.floor(Math.min(...temperaturas)) - 1;
+  const maximo = Math.ceil(Math.max(...temperaturas)) + 1;
+  elementos.escalaMax.textContent = `${maximo}°`;
+  elementos.escalaMeio.textContent = `${(maximo + minimo) / 2}°`;
+  elementos.escalaMin.textContent = `${minimo}°`;
 
   const pontos = estado.leituras.map((leitura, indice) => {
     const x = inicioX + indice * passo;
-    const temperaturaNormalizada = Math.max(20, Math.min(30, leitura.temperatura_c));
-    const y = baseY - ((temperaturaNormalizada - 20) / 10) * altura;
+    const y = baseY - ((leitura.temperatura_c - minimo) / (maximo - minimo)) * altura;
     return { x, y };
   });
 
@@ -70,7 +80,13 @@ function exibirLeitura(leitura) {
   elementos.umidade.textContent = leitura.umidade_percentual.toFixed(1);
   elementos.situacao.textContent = formatarSituacao(leitura.situacao);
   elementos.conexao.className = "conexao ativa";
-  elementos.textoConexao.textContent = "Sensor conectado";
+  const idadeMs = Date.now() - new Date(leitura.data_hora).getTime();
+  if (idadeMs > 15000) {
+    elementos.conexao.className = "conexao";
+    elementos.textoConexao.textContent = "Leitura desatualizada";
+  } else {
+    elementos.textoConexao.textContent = "Leitura recebida";
+  }
 
   desenharGrafico();
   atualizarHistorico();
@@ -85,7 +101,17 @@ async function obterLeitura() {
       return;
     }
     if (!resposta.ok) throw new Error("Falha ao consultar o coletor");
-    exibirLeitura(await resposta.json());
+    const leitura = await resposta.json();
+    const historico = await fetch("/api/historico", { cache: "no-store" });
+    if (historico.ok) {
+      const { leituras } = await historico.json();
+      if (leituras.length) {
+        estado.leituras = leituras.slice(-estado.maximo);
+        exibirLeitura(estado.leituras.at(-1));
+        return;
+      }
+    }
+    exibirLeitura(leitura);
   } catch (erro) {
     elementos.conexao.className = "conexao erro";
     elementos.textoConexao.textContent = "Sem conexão";

@@ -17,3 +17,4 @@ work/
 data/*.jsonl
 data/*.json
 !data/.gitkeep
+firmware/termometro_st7789/config.h

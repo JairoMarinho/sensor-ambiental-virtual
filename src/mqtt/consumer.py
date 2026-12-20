@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from threading import Event
 from typing import Any
 
 from src.integracao.leituras import RepositorioLeituras, normalizar_leitura
@@ -43,6 +44,7 @@ class ConsumidorMQTT:
         arquivo_historico: Path | None = None,
         usuario: str | None = None,
         senha: str | None = None,
+        dispositivo: str | None = None,
     ) -> None:
         try:
             import paho.mqtt.client as mqtt
@@ -51,16 +53,19 @@ class ConsumidorMQTT:
                 "paho-mqtt não está instalado; execute 'python3 -m pip install -e .'"
             ) from erro
 
+        self.assinatura_ativa = Event()
         self._mqtt = mqtt
         self._repositorio = repositorio
         self._host = host
         self._porta = porta
         self._topico = topico
         self._arquivo_historico = arquivo_historico
+        self._dispositivo = dispositivo
         self._cliente = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
         if usuario:
             self._cliente.username_pw_set(usuario, senha)
         self._cliente.on_connect = self._ao_conectar
+        self._cliente.on_subscribe = self._ao_assinar
         self._cliente.on_message = self._ao_receber
         self._cliente.on_disconnect = self._ao_desconectar
 
@@ -82,12 +87,22 @@ class ConsumidorMQTT:
     ) -> None:
         if not _codigo_indica_falha(codigo):
             cliente.subscribe(self._topico, qos=1)
-            print(f"MQTT conectado; aguardando mensagens em {self._topico}")
         else:
             print(f"Falha ao conectar ao MQTT: código {codigo}")
 
+    def _ao_assinar(self, cliente, dados_usuario, mid, codigos, propriedades) -> None:
+        if not codigos or any(c.is_failure for c in codigos):
+            print(f"Assinatura MQTT recusada em {self._topico}")
+            return
+        self.assinatura_ativa.set()
+        print(f"MQTT conectado e inscrito em {self._topico}")
+
     def _ao_receber(self, cliente: Any, dados_usuario: object, mensagem: Any) -> None:
         try:
+            if self._dispositivo is not None:
+                dados = json.loads(mensagem.payload.decode("utf-8"))
+                if not isinstance(dados, dict) or dados.get("identificador") != self._dispositivo:
+                    return
             leitura = processar_payload(
                 mensagem.payload,
                 self._repositorio,
@@ -109,6 +124,7 @@ class ConsumidorMQTT:
         codigo: object,
         propriedades: object,
     ) -> None:
+        self.assinatura_ativa.clear()
         if _codigo_indica_falha(codigo):
             print("Conexão MQTT interrompida; o cliente tentará reconectar.")
 

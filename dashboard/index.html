@@ -4,14 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Painel IoT de temperatura e umidade com ESP32-C6 e DHT11" />
-    <title>Painel Ambiental | IN1061</title>
+    <title>Dashboard ambiental | IN1061</title>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
     <header class="topo">
       <div>
         <p class="disciplina">IN1061 · Sistemas IoT para Cidades Inteligentes</p>
-        <h1>Painel Ambiental</h1>
+        <h1>Dashboard ambiental</h1>
         <p class="subtitulo">Acompanhamento das condições da sala monitorada</p>
       </div>
       <div class="conexao" aria-live="polite">
@@ -24,14 +24,14 @@
       <section class="identificacao" aria-label="Identificação do sensor">
         <div>
           <span>Dispositivo</span>
-          <strong id="identificador">sensor-sala-01</strong>
+          <strong id="identificador">Aguardando</strong>
         </div>
         <div>
           <span>Local</span>
-          <strong id="local">Sala de Aula</strong>
+          <strong id="local">Aguardando</strong>
         </div>
         <div>
-          <span>Última atualização</span>
+          <span>Horário da coleta</span>
           <strong id="atualizacao">--:--:--</strong>
         </div>
       </section>
@@ -79,9 +79,9 @@
             <line x1="45" y1="185" x2="655" y2="185" class="eixo" />
             <polyline id="linha-grafico" points="" class="linha" />
             <g id="pontos-grafico"></g>
-            <text x="18" y="28">30°</text>
-            <text x="18" y="107">25°</text>
-            <text x="18" y="188">20°</text>
+            <text id="escala-max" x="10" y="28"></text>
+            <text id="escala-meio" x="10" y="107"></text>
+            <text id="escala-min" x="10" y="188"></text>
           </svg>
         </article>
 
@@ -98,7 +98,7 @@
     </main>
 
     <footer>
-      <span>ESP32-C6 + DHT11</span><b>→</b><span>MQTT Broker</span><b>→</b><span>Servidor</span><b>→</b><span>Dashboard</span>
+      <span>ESP32-C6 + DHT11</span><b>→</b><span>Coletor</span><b>→</b><span>Servidor</span><b>→</b><span>Dashboard</span>
     </footer>
 
     <script src="/app.js" defer></script>
