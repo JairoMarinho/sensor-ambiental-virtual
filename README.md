@@ -23,7 +23,9 @@ O comando usa um broker existente na porta 1883 ou inicia o Mosquitto local. Se 
 
 ## Leituras ao vivo no VS Code
 
-Com o ambiente preparado, abra a pasta do repositório. Conecte a placa com o [firmware do termômetro](firmware/termometro_st7789/termometro_st7789.ino) e feche o Monitor Serial. Use **Terminal → Executar Tarefa** no VS Code.
+No macOS, com o comando `code` disponível no PATH, um duplo clique em [Abrir no VS Code.command](Abrir%20no%20VS%20Code.command) na pasta baixada abre o firmware na inclusão de ArduinoMqttClient, mostra a biblioteca instalada na pasta padrão e inicia ou reabre a demonstração USB. Se o dashboard já estiver ativo, o atalho também abre a conferência das leituras.
+
+Como alternativa, com o ambiente preparado, abra a pasta do repositório. Conecte a placa com o [firmware do termômetro](firmware/termometro_st7789/termometro_st7789.ino) e feche o Monitor Serial. Use **Terminal → Executar Tarefa** no VS Code.
 
 | Tarefa IN1061 | O que faz |
 | --- | --- |
