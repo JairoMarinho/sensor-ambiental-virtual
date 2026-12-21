@@ -12,7 +12,7 @@
       <div>
         <p class="disciplina">IN1061 · Sistemas IoT para Cidades Inteligentes</p>
         <h1>Dashboard ambiental</h1>
-        <p class="subtitulo">Acompanhamento das condições da sala monitorada</p>
+        <p class="subtitulo">Temperatura e umidade relativa · CIn-UFPE</p>
       </div>
       <div class="conexao" aria-live="polite">
         <span class="ponto" id="ponto-conexao"></span>
@@ -98,7 +98,8 @@
     </main>
 
     <footer>
-      <span>ESP32-C6 + DHT11</span><b>→</b><span>Coletor</span><b>→</b><span>Servidor</span><b>→</b><span>Dashboard</span>
+      <span id="origem"></span>
+      <span id="contagem"></span>
     </footer>
 
     <script src="/app.js" defer></script>

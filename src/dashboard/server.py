@@ -41,10 +41,19 @@ def criar_resposta(fonte: SensorAmbientalVirtual | FonteLeitura) -> bytes:
 
 def criar_manipulador(
     fonte: SensorAmbientalVirtual | FonteLeitura,
+    modo: str = "mqtt",
+    topico: str = "",
 ) -> type[BaseHTTPRequestHandler]:
     class ManipuladorDashboard(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
             caminho = urlparse(self.path).path
+
+            if caminho == "/api/fonte":
+                self._responder_json({
+                    "modo": modo,
+                    "topico": topico if modo == "mqtt" else None,
+                })
+                return
 
             if caminho == "/api/leitura":
                 try:
@@ -139,7 +148,7 @@ def executar(
             dispositivo=dispositivo,
         )
 
-    servidor = ThreadingHTTPServer((host, porta), criar_manipulador(origem))
+    servidor = ThreadingHTTPServer((host, porta), criar_manipulador(origem, fonte, topico))
 
     print(f"Dashboard disponível em http://{host}:{porta}")
     print(f"Fonte de dados: {fonte}")

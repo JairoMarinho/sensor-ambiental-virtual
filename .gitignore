@@ -9,7 +9,8 @@ venv/
 firmware/esp32_dht11/config.h
 firmware/esp32_c6/config.h
 .idea/
-.vscode/
+.vscode/*
+!.vscode/tasks.json
 .pytest_cache/
 .coverage
 htmlcov/

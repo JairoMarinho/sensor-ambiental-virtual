@@ -1,40 +1,60 @@
-# SAVF-ESP32-C6 — Sistema IoT de Monitoramento Ambiental
+# Monitoramento ambiental com ESP32-C6, DHT11 e MQTT
 
-Projeto acadêmico desenvolvido para a disciplina **IN1061 — Tópicos Avançados em Sistemas Distribuídos 2: IoT, Tecnologias, Arquiteturas e Aplicações**, do Centro de Informática da Universidade Federal de Pernambuco.
+**Jairo Marinho · CIn-UFPE · IN1061**
 
-## Descrição do projeto
+A aplicação acompanha temperatura e umidade em uma sala de aula. Uma leitura pode ficar de fora do gráfico quando o sensor mede a cada dois segundos e o navegador consulta apenas o valor mais recente a cada três. Para recuperar as medições intermediárias, o dashboard consulta também o histórico da plataforma.
 
-O SAVF-ESP32-C6 acompanha temperatura e umidade em um ambiente interno. Um ESP32-C6 conectado a um módulo DHT11 coleta as medições e publica eventos em um broker MQTT. O servidor Python valida e armazena os eventos, enquanto o dashboard consulta a leitura mais recente e o histórico por HTTP e a apresenta em cartões, gráfico e histórico.
+## Demonstração para avaliação
 
-O projeto preserva um sensor virtual para testes sem o hardware. Para o ensaio do artigo, use as leituras físicas armazenadas e o script de reprodução MQTT em tópico isolado.
+A demonstração usa **3.747 medições reais** do DHT11 de 10/12/2026, incluídas em [exemplos/sala-2026-12-10.jsonl](exemplos/sala-2026-12-10.jsonl). Funciona sem a placa e sem credenciais Wi-Fi. Requer Python 3.10 ou superior e Eclipse Mosquitto disponível no PATH ou Docker com Compose em execução. No macOS ou Linux, execute no terminal:
 
-## Problema resolvido
-
-Sem instrumentação, as condições térmicas de uma sala são avaliadas apenas pela percepção dos ocupantes e não formam um histórico verificável. O sistema transforma as medições do ambiente em eventos datados, mantém os registros e disponibiliza uma visualização atualizada.
-
-## Fluxo de dados
-
-```text
-DHT11 → ESP32-C6 → Wi-Fi → Broker MQTT → Servidor Python → API HTTP → Dashboard
-                                      └──────────────→ JSON Lines
+```bash
+git clone https://github.com/JairoMarinho/sensor-ambiental-virtual.git
+cd sensor-ambiental-virtual
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+python -m scripts.demonstrar
 ```
 
-Durante testes, o publicador virtual pode ocupar o lugar do ESP32-C6:
+Abra [127.0.0.1:8001](http://127.0.0.1:8001/). O sensor virtual publica uma linha a cada dois segundos, na ordem da coleta e com a data original. O aviso **Leitura desatualizada** é esperado na reprodução. A primeira amostra contém 22,6 °C e 71% de umidade. O contador avança mesmo quando os valores se repetem. A reprodução completa leva cerca de duas horas. Use Ctrl+C para encerrar a qualquer momento.
 
-```text
-Sensor virtual → Broker MQTT → Servidor Python → Dashboard
+O comando usa um broker existente na porta 1883 ou inicia o Mosquitto local. Se necessário, recorre ao Docker Compose. O contêiner pode ser encerrado com `docker compose down` na pasta do projeto. O endereço 127.0.0.1 sempre aponta para o computador que executa o projeto.
+
+## Leituras ao vivo no VS Code
+
+Com o ambiente preparado, abra a pasta do repositório. Conecte a placa com o [firmware do termômetro](firmware/termometro_st7789/termometro_st7789.ino) e feche o Monitor Serial. Use **Terminal → Executar Tarefa** no VS Code.
+
+| Tarefa IN1061 | O que faz |
+| --- | --- |
+| Dashboard ao vivo (USB + MQTT) | Abre o servidor na porta 8000 e publica as leituras da placa pelo computador. No Mac, use também ⇧⌘B. |
+| Mostrar bibliotecas e conferir leituras MQTT | Mostra as versões do ArduinoMqttClient e do Paho, a origem, dois horários distintos e os contadores. |
+| Reproduzir a base real sem a placa | Inicia a demonstração histórica na porta 8001. |
+| Testes automatizados | Executa os testes locais. |
+
+No terminal com a `.venv` ativa, o equivalente para a placa é:
+
+```bash
+python -m scripts.demonstrar --usb
 ```
 
-## Tecnologias escolhidas
+No macOS, a seleção automática usa a porta `cu.usbmodem` quando há somente uma. Se houver mais de uma, execute `ls /dev/cu.usbmodem*` e informe a correta, por exemplo `python -m scripts.demonstrar --usb --porta /dev/cu.usbmodem1401`. No Linux, use `--porta /dev/ttyACM0` ou a porta identificada. O leitor serial requer um sistema POSIX.
 
-- **ESP32-C6:** unidade de processamento e conectividade Wi-Fi do nó físico.
-- **DHT11:** aquisição de temperatura e umidade relativa.
-- **ST7789:** termômetro animado de 172 × 320 pixels.
-- **C++ com framework Arduino:** firmware do nó físico.
-- **MQTT com QoS 1:** comunicação Publish/Subscribe entre o coletor e o servidor.
-- **Eclipse Mosquitto:** broker MQTT local usado na demonstração.
-- **Python 3.10 ou superior:** servidor, validação, persistência e avaliação.
-- **HTML, CSS e JavaScript:** interface de acompanhamento no navegador.
+Abra [dashboard ao vivo](http://127.0.0.1:8000/), [leitura](http://127.0.0.1:8000/api/leitura), [histórico](http://127.0.0.1:8000/api/historico), [origem](http://127.0.0.1:8000/api/fonte) e [contadores](http://127.0.0.1:8000/api/status). Em outro terminal, rode `.venv/bin/python -m scripts.conferir_mqtt`. A temperatura pode permanecer estável. Confira se o horário muda e o contador aumenta. Se o USB mudar de porta, encerre a execução anterior antes de selecionar a nova.
+
+## Componentes e caminhos de comunicação
+
+| Origem | Publicação | Tópico MQTT |
+| --- | --- | --- |
+| DHT11 e ESP32-C6 via USB | O computador recebe pela serial e publica com Eclipse Paho | `cidade/usb/ambiente` |
+| Sensor virtual com a base real | O publicador Python preserva os valores e horários originais | `cidade/reproducao/ambiente` |
+| Placa via Wi-Fi, opcional | Cliente ArduinoMqttClient no firmware, requer configuração e validação física separada | `cidade/sala-01/ambiente` |
+
+A **plataforma IoT** reúne o broker Eclipse Mosquitto, o assinante Python, a validação, o armazenamento JSONL e a API HTTP. O [publicador](src/mqtt/fonte.py) exige confirmação MQTT com QoS 1. O [assinante](src/mqtt/consumer.py) registra as mensagens únicas e as disponibiliza à aplicação. Os dados ao vivo ficam em `data/leituras-usb-mqtt.jsonl` e os reproduzidos em `data/leituras-reproducao-mqtt.jsonl`.
+
+O **dashboard** em HTML, CSS e JavaScript consulta a API a cada três segundos. O serviço mantém 120 registros em memória e devolve até vinte por consulta. O gráfico usa oito leituras e a lista, cinco. A interface sinaliza amostras com mais de quinze segundos.
+
+[Verificação da integração e resultados](docs/entrega-03.md) · [Dependências Python](pyproject.toml) · [Tarefas do VS Code](.vscode/tasks.json)
 
 ## Estrutura de pastas
 
@@ -42,10 +62,11 @@ Sensor virtual → Broker MQTT → Servidor Python → Dashboard
 .
 ├── dashboard/                    # Interface web
 ├── data/                         # Leituras e resultados locais
+├── exemplos/                     # Base real para reproduzir a avaliação
 ├── docs/                         # Documentos das entregas
 ├── firmware/termometro_st7789/    # ESP32-C6, DHT11, tela e cliente MQTT
 ├── infra/mosquitto/              # Configuração do broker local
-├── scripts/                      # Análise da série e ensaio de transporte MQTT
+├── scripts/                      # Demonstração, diagnóstico e avaliação
 ├── src/
 │   ├── dashboard/                # Servidor HTTP e API
 │   ├── experimentos/             # Cálculo das métricas
@@ -60,7 +81,7 @@ Sensor virtual → Broker MQTT → Servidor Python → Dashboard
 
 ## Contrato de dados
 
-O tópico padrão é `cidade/sala-01/ambiente`. Cada mensagem contém um objeto JSON:
+Os três tópicos usam o mesmo formato JSON. Exemplo de estrutura:
 
 ```json
 {
@@ -75,112 +96,44 @@ O tópico padrão é `cidade/sala-01/ambiente`. Cada mensagem contém um objeto 
 
 O servidor rejeita campos ausentes, tipos incorretos, datas sem fuso e valores fora dos limites aceitos pelo projeto: temperatura entre -20 e 60 °C e umidade relativa entre 5 e 95%. Mensagens consecutivas com dispositivo, horário e valores idênticos são gravadas uma vez. O campo opcional `situacao` é calculado pelo servidor quando está ausente.
 
-## Como executar a aplicação
-
-### 1. Obter o projeto
-
-```bash
-git clone https://github.com/JairoMarinho/sensor-ambiental-virtual.git
-cd sensor-ambiental-virtual
-```
-
-### 2. Preparar o Python
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python3 -m pip install -e .
-```
-
-No Windows, ative o ambiente com `.venv\Scripts\activate`.
-
-### 3. Iniciar o broker MQTT
-
-Com Docker Desktop aberto:
-
-```bash
-docker compose up -d broker
-docker compose ps
-```
-
-A configuração permite acesso anônimo somente para facilitar a demonstração em uma rede local confiável. Ela não deve ser exposta à Internet. Uma implantação externa exige autenticação, autorização por tópico e TLS.
-
-### 4. Iniciar o servidor e o dashboard
-
-```bash
-python3 -m src.dashboard.server --source mqtt --device-id esp32-c6-sala-01
-```
-
-Abra [http://127.0.0.1:8000](http://127.0.0.1:8000). O dashboard exibirá **Aguardando sensor** até a primeira mensagem MQTT válida.
-
-#### Leituras USB com o termômetro ST7789
-
-Com o sketch `firmware/termometro_st7789/termometro_st7789.ino` gravado, conecte
-a ESP32-C6 por USB e feche o Monitor Serial do Arduino IDE. No macOS, liste
-as portas com `ls /dev/cu.usbmodem*` e informe a porta encontrada:
-
-```bash
-python3 -m src.dashboard.server --source serial --serial-port /dev/cu.usbmodem21301
-```
-
-Abra [127.0.0.1:8000](http://127.0.0.1:8000). O coletor registra temperatura
-e umidade reais em `data/leituras-serial.jsonl` e usa o horário do computador
-ao receber cada leitura. A tela segue funcionando na placa. Esse modo utiliza
-USB CDC a 115200 baud, sem depender do broker.
-
-### 5. Testar o software sem a placa
-
-Para testar com amostras sintéticas, use uma instância separada e um tópico de teste. Em um terminal:
-
-```bash
-python3 -m src.dashboard.server --port 8001 --topic cidade/teste/ambiente --data-file data/leituras-teste.jsonl
-```
-
-Em outro terminal:
-
-```bash
-python3 -m src.mqtt.publisher --topic cidade/teste/ambiente --count 10 --interval 2
-```
-
-Confira o dashboard de teste em [127.0.0.1:8001](http://127.0.0.1:8001). As amostras sintéticas ficam em `data/leituras-teste.jsonl`. Para a coleta física, use o servidor do passo 4 e mantenha o identificador do firmware igual ao parâmetro `--device-id`.
-
-### 6. Configurar o termômetro ST7789 com MQTT
+## Configurar o termômetro ST7789 com MQTT
 
 O sketch usado na placa é [termometro_st7789.ino](firmware/termometro_st7789/termometro_st7789.ino).
 O diretório `firmware/esp32_c6` corresponde ao protótipo anterior com outra tela.
 
 1. Na montagem testada, o sinal do DHT11 está no **GPIO0**. O módulo recebe 3V3 e GND. Confira as inscrições antes de ligar o USB. A ST7789 usa SCK 7, MOSI 6, CS 14, DC 15, RST 21 e BL 22.
 2. No Gerenciador de Placas do Arduino IDE, instale ESP32 da Espressif (versão testada 3.3.12). No Gerenciador de Bibliotecas, instale **ArduinoMqttClient 0.1.8**, **GFX Library for Arduino 1.6.9**, **DHT sensor library 1.4.7** e **Adafruit Unified Sensor 1.1.15**. O pacote da placa fornece WiFi e SPI.
-3. Copie `firmware/termometro_st7789/config.example.h` para `config.h` na mesma pasta. Preencha `WIFI_SSID`, `WIFI_PASSWORD` e `MQTT_HOST` no arquivo local ignorado pelo Git. Use o IPv4 do computador acessível pela placa na mesma rede de 2,4 GHz. O endereço 127.0.0.1 na placa aponta para a própria placa. Mantenha porta 1883, identificador e tópico do exemplo. Sem configuração de rede, a tela e a saída USB funcionam sozinhas.
-4. Inicie o broker e o servidor dos passos 3 e 4. No Arduino IDE, abra o sketch, escolha ESP32C6 Dev Module, habilite USB CDC On Boot para a porta nativa e grave na placa.
-5. Confira no monitor a 115200 baud a mensagem de conexão ao broker e as medições a cada dois segundos. O relógio depende de acesso a NTP. Com o relógio sincronizado, o firmware envia JSON por MQTT com QoS 1. Após uma interrupção, o cliente tenta reconectar e retoma os próximos envios.
-6. Confira o registro em [leitura](http://127.0.0.1:8000/api/leitura), os contadores em [status](http://127.0.0.1:8000/api/status) e os últimos vinte registros em [histórico](http://127.0.0.1:8000/api/historico). As mensagens válidas ficam em `data/leituras-mqtt.jsonl`.
+3. Para USB, abra o sketch no Arduino IDE, selecione ESP32C6 Dev Module, habilite USB CDC On Boot e grave na placa caso ainda esteja sem o termômetro. O modo USB dispensa credenciais.
+4. Para Wi-Fi opcional, copie `firmware/termometro_st7789/config.example.h` para `config.h` na mesma pasta. Preencha `WIFI_SSID`, `WIFI_PASSWORD` e `MQTT_HOST` no arquivo local ignorado pelo Git. Use o IPv4 do computador acessível pela placa na mesma rede de 2,4 GHz. O endereço 127.0.0.1 na placa aponta para a própria placa. Mantenha porta 1883, identificador e tópico do exemplo. Sem configuração de rede, a tela e a saída USB funcionam sozinhas.
+5. Apenas para testar a publicação direta por Wi-Fi, use uma rede isolada e confiável. Encerre a demonstração local, defina MQTT_BIND como o IP de rede do computador e execute `docker compose up -d broker`. O broker de demonstração aceita conexões anônimas. O padrão do Compose restringe a porta ao próprio computador. Inicie `python -m src.dashboard.server --source mqtt --device-id esp32-c6-sala-01`. No Arduino IDE, abra o sketch, escolha ESP32C6 Dev Module, habilite USB CDC On Boot para a porta nativa e grave na placa.
+6. Confira no monitor a 115200 baud a mensagem de conexão ao broker e as medições a cada dois segundos. O relógio depende de acesso a NTP. Com o relógio sincronizado, o firmware envia JSON por MQTT com QoS 1. Após uma interrupção, o cliente tenta reconectar e retoma os próximos envios.
+7. Confira o registro em [leitura](http://127.0.0.1:8000/api/leitura), os contadores em [status](http://127.0.0.1:8000/api/status) e os últimos vinte registros em [histórico](http://127.0.0.1:8000/api/historico). As mensagens válidas ficam em `data/leituras-mqtt.jsonl`.
 
-O Eclipse Mosquitto é o processo broker, instalado pela imagem do Docker Compose.
-ArduinoMqttClient publica na placa. O servidor Python usa o cliente Paho, instalado com o projeto no passo 2.
+O broker Eclipse Mosquitto pode ser executado localmente ou pelo Docker Compose.
+ArduinoMqttClient publica na placa. O servidor Python usa o cliente Paho, instalado com o projeto.
 
-### 7. Executar os testes automatizados
+## Executar os testes automatizados
 
 ```bash
 python3 -m unittest discover -s tests -v
 ```
 
-A suíte verifica geração, classificação, persistência, validação do payload MQTT, rejeição de valores inválidos, ausência inicial de leitura, deduplicação e o caminho completo `payload MQTT → repositório → API do dashboard`.
+Os 17 testes verificam geração, classificação, persistência, validação do payload MQTT, rejeição de valores inválidos, ausência inicial de leitura, deduplicação e o caminho completo `payload MQTT → repositório → API do dashboard`.
 
 ## Reprodução da avaliação do artigo
 
-Com o Mosquitto em execução e o arquivo da coleta USB em `data/leituras-serial.jsonl`, execute:
+Com o Mosquitto em execução e o arquivo da coleta USB em `exemplos/sala-2026-12-10.jsonl`, execute:
 
 ```bash
-python3 -m scripts.analisar_serie data/leituras-serial.jsonl
-python3 -m scripts.avaliar_mqtt data/leituras-serial.jsonl --saida data/ensaio-mqtt.json
+python3 -m scripts.analisar_serie exemplos/sala-2026-12-10.jsonl
+python3 -m scripts.avaliar_mqtt exemplos/sala-2026-12-10.jsonl --saida data/nova-avaliacao.json
 ```
 
 A análise compara a última leitura com janelas de vinte registros. O segundo comando cria um tópico exclusivo e inicia o consumidor e a API em uma porta local temporária. Ele aguarda a confirmação da assinatura antes do primeiro envio, compara as respostas HTTP e a sequência gravada com a entrada e informa a mediana, o percentil 95 e o máximo em milissegundos. Para repetir a avaliação, escolha outro arquivo de saída a cada execução. O tempo inclui MQTT, processamento e HTTP local. O ensaio preserva os horários originais e envia uma mensagem por vez, sem esperar o intervalo físico entre amostras. Os arquivos de medição locais ficam fora do Git.
 
 ## Teste de uma coleta ao vivo
 
-Com broker, servidor e ESP32-C6 em execução, abra outro terminal e rode:
+Com a demonstração USB na porta 8000, abra outro terminal com o ambiente ativo e rode:
 
 ```bash
 python3 -m scripts.teste_experimental \

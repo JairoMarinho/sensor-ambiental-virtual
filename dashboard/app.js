@@ -92,7 +92,34 @@ function exibirLeitura(leitura) {
   atualizarHistorico();
 }
 
+async function atualizarFonte() {
+  const origem = document.querySelector("#origem");
+  const contagem = document.querySelector("#contagem");
+  try {
+    const resposta = await fetch("/api/fonte", { cache: "no-store" });
+    const { modo, topico } = await resposta.json();
+    const fontes = {
+      "cidade/usb/ambiente": "ESP32-C6 + DHT11 via USB",
+      "cidade/reproducao/ambiente": "Reprodução de medições reais",
+      "cidade/teste/ambiente": "Teste com dados sintéticos",
+    };
+    if (modo === "virtual") {
+      origem.textContent = "Simulação local · dados sintéticos";
+      contagem.textContent = "";
+      return;
+    }
+    origem.textContent = modo === "serial" ? "USB direto" :
+      [fontes[topico], "MQTT", topico].filter(Boolean).join(" · ");
+    const status = await fetch("/api/status", { cache: "no-store" });
+    const { mensagens_unicas, duplicatas } = await status.json();
+    contagem.textContent = mensagens_unicas + " leituras únicas · " + duplicatas + " duplicatas";
+  } catch {
+    contagem.textContent = "Contadores indisponíveis";
+  }
+}
+
 async function obterLeitura() {
+  atualizarFonte();
   try {
     const resposta = await fetch("/api/leitura", { cache: "no-store" });
     if (resposta.status === 503) {

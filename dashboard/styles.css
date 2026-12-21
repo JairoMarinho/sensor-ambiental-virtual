@@ -126,8 +126,8 @@ h1 { margin: 0; font-size: clamp(2rem, 4vw, 3.1rem); letter-spacing: -0.045em; }
 .historico strong { font-size: 0.88rem; }
 .historico span { color: var(--texto-suave); font-size: 0.78rem; }
 
-footer { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 28px 0 36px; color: var(--texto-suave); font-size: 0.8rem; }
-footer b { color: var(--azul); }
+footer { display: flex; flex-wrap: wrap; text-align: center; overflow-wrap: anywhere; align-items: center; justify-content: center; gap: 12px; padding: 28px 0 36px; color: var(--texto-suave); font-size: 0.8rem; }
+#origem { color: var(--azul); font-weight: 600; }
 
 @media (max-width: 860px) {
   .metricas, .painel-inferior { grid-template-columns: 1fr; }

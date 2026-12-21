@@ -1,51 +1,51 @@
-# Entrega 3 — Integração e testes experimentais
+# Validação do projeto IN1061
 
-## Integração implementada
+**Jairo Marinho · Centro de Informática da UFPE**
 
-O fluxo de dados da Entrega 3 utiliza o tópico MQTT `cidade/sala-01/ambiente`. O firmware do ESP32-C6 lê o DHT11, acrescenta identificação e horário UTC e publica o objeto JSON. O servidor Python assina o tópico com QoS 1, valida o payload, elimina duplicatas consecutivas, grava o histórico em JSON Lines e atualiza o estado consultado pela rota `/api/leitura`. A cada três segundos o dashboard consulta essa rota e recupera até vinte amostras em `/api/historico`.
+## Fluxo em operação
 
-O publicador virtual disponível em `src/mqtt/publisher.py` emite o mesmo contrato do ESP32-C6. Ele permite testar broker, consumidor, persistência, API e dashboard antes de conectar o hardware, sem criar um caminho alternativo na aplicação.
+O DHT11 envia temperatura e umidade ao ESP32-C6. A placa atualiza a tela ST7789 e informa o par de medidas ao computador pela porta USB CDC. O [leitor serial](../src/integracao/serial.py) valida a linha, registra o horário de recepção em UTC e entrega a amostra ao [publicador Paho](../src/mqtt/fonte.py). O broker Eclipse Mosquitto encaminha a mensagem MQTT ao [assinante](../src/mqtt/consumer.py). A aplicação consulta o servidor por HTTP. O servidor mantém o histórico mesmo quando o navegador está fechado.
 
-## Evidências automatizadas
-
-A suíte de testes cobre:
-
-- validação de campos, tipos, faixas e data ISO 8601;
-- recepção de um payload MQTT e exposição da mesma leitura na API;
-- resposta HTTP 503 enquanto nenhuma amostra tiver sido recebida;
-- persistência de eventos únicos e descarte de duplicatas;
-- cálculo de completude, duplicatas e latência;
-- geração, classificação e armazenamento do sensor virtual.
-
-Na verificação local de 21 de novembro de 2026, os 13 testes automatizados foram concluídos sem falhas. Também foi executado um ensaio de ponta a ponta com Mosquitto e `paho-mqtt`, no qual as publicações virtuais chegaram ao servidor, ao histórico e à API usada pelo dashboard. Essa verificação comprova a integração de software; em 10 de dezembro, a coleta por USB registrou 3.747 pares reais de temperatura e umidade. Em 20 de dezembro, cada uma das cinco reproduções via Mosquitto preservou os 3.747 registros na API e no arquivo. A publicação por Wi-Fi na placa com a tela ST7789 ainda precisa ser verificada em bancada.
-
-Comando:
-
-```bash
-python3 -m unittest discover -s tests -v
+```mermaid
+flowchart LR
+    A[DHT11] --> B[ESP32-C6]
+    B --> T[Tela ST7789]
+    B -->|USB CDC| C[Publicador Python]
+    F[Base real JSONL] --> V[Sensor virtual]
+    V -->|MQTT QoS 1| M
+    C -->|MQTT QoS 1| M[Broker Mosquitto]
+    M --> S[Assinante e API]
+    S --> H[Histórico JSONL]
+    S -->|HTTP| D[Dashboard]
 ```
 
-## Procedimento experimental com o hardware
+## Ensaio físico de 21/12/2026
 
-1. Iniciar o Mosquitto com `docker compose up -d broker`.
-2. Iniciar o servidor com `python3 -m src.dashboard.server --source mqtt`.
-3. Energizar o ESP32-C6 e confirmar no Monitor Serial a associação ao Wi-Fi e ao broker.
-4. Abrir `http://127.0.0.1:8000` e confirmar que os valores e horários mudam.
-5. Executar o coletor de métricas por cinco minutos:
+O [trecho de 90 leituras consecutivas](../exemplos/usb-mqtt-2026-12-21.jsonl) corresponde aos primeiros registros do assinante nesta sessão. O intervalo vai de 19h08min13,547s a 19h11min11,546s no horário de Recife. A temperatura oscilou entre 30,8 e 31,3 °C, e a umidade permaneceu em 65%. Os 90 registros coincidiram, em ordem e conteúdo, com os eventos confirmados pelo broker no tópico `cidade/usb/ambiente`. Cada horário é distinto. A aquisição usa um único relógio no computador e não mede o atraso entre o DHT11 e a porta USB.
+
+O teste da interface acompanhou a mudança de horário, o contador de mensagens, oito pontos no gráfico e cinco entradas no histórico. O dashboard indica leituras com mais de quinze segundos. Um valor que se repete com um novo horário constitui uma nova observação.
+
+O firmware compilou para ESP32C6 Dev Module com USB CDC On Boot habilitado, núcleo Espressif 3.3.12 e [ArduinoMqttClient 0.1.8](../firmware/termometro_st7789/termometro_st7789.ino#L12). A placa usou o firmware serial que já estava em funcionamento. O teste ao vivo validou USB e MQTT local, com Eclipse Paho 2.2.0 e Mosquitto 2.1.4 no Mac. A publicação direta por Wi-Fi com ArduinoMqttClient permanece uma opção separada, sem validação física neste ensaio.
+
+## Sensor virtual e conferência do transporte
+
+A [base de 10/12/2026](../exemplos/sala-2026-12-10.jsonl) contém 3.747 medições físicas. O sensor virtual lê os registros em ordem, preserva identidade, local, valores e datas e publica no tópico `cidade/reproducao/ambiente`. A tela informa que os dados são históricos. Essa demonstração é independente do gerador de números aleatórios disponível para testes unitários.
+
+Para medir a integridade da transmissão, o módulo `scripts.avaliar_mqtt` usa um tópico temporário, espera a assinatura e solicita a leitura HTTP após cada publicação confirmada. Ao final, compara toda a sequência gravada com a base. Nas cinco repetições de 20/12/2026, o serviço recebeu 18.735 mensagens no total. O teste complementar de 21/12/2026 reproduziu os 3.747 eventos com 3.747 registros únicos e zero duplicatas consecutivas. Os tempos desse reteste são independentes das cinco repetições do artigo.
+
+## Como verificar
+
+Consulte o [guia de execução](../README.md) e execute as tarefas de demonstração ou os comandos abaixo na pasta do projeto com o ambiente virtual ativo.
 
 ```bash
-python3 -m scripts.teste_experimental --duration 300 --sensor-interval 2
+python -m unittest discover -s tests -v
+python -m scripts.analisar_serie exemplos/sala-2026-12-10.jsonl
 ```
 
-6. Guardar `data/resultado-experimento.json` e registrar uma captura do dashboard e do Monitor Serial.
+Com o broker ativo, use outro terminal para executar o teste de integridade:
 
-O ensaio calcula mensagens esperadas, recebidas e únicas, duplicatas, completude e latência. Resultados numéricos só devem ser apresentados depois da execução com o dispositivo físico; valores simulados não comprovam a leitura real do ambiente.
+```bash
+python -m scripts.avaliar_mqtt exemplos/sala-2026-12-10.jsonl --saida data/reteste.json
+```
 
-## Critérios de aceitação
-
-- o ESP32-C6 publica uma leitura válida a cada dois segundos;
-- o servidor recebe a leitura sem reinicialização manual;
-- a leitura exposta pela API possui o mesmo identificador, instante e valores do evento MQTT;
-- o dashboard atualiza sem recarregar a página;
-- uma mensagem duplicada não cria uma segunda linha no histórico;
-- o sistema volta a receber eventos após a reconexão do broker.
+Com a placa e a demonstração USB ativas, execute `python -m scripts.conferir_mqtt`. O resultado esperado inclui a versão das bibliotecas, duas leituras com horários diferentes e os contadores da API. O indicador de leitura atual deve permanecer ativo enquanto a placa fornece dados válidos.
