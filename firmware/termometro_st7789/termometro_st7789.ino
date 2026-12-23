@@ -2,16 +2,17 @@
 Termometro grafico - ESP32-C6 + ST7789 (172x320) + DHT11
 Biblioteca: GFX Library for Arduino v1.6.9 + DHT sensor library + ArduinoMqttClient
 
-Faixas:
-<= 22 C -> FRIO (mercurio azul, flocos de neve caindo)
-23..25 C -> LEGAL (mercurio verde, folhas caindo)
->= 26 C -> QUENTE (mercurio laranja->vermelho, sois subindo)
+A tela usa a ultima leitura valida do DHT11.
+A temperatura tem prioridade sobre os avisos de umidade.
+Os limites em classificacao.h seguem a regra do dashboard.
+A interpolacao afeta apenas a animacao do termometro.
 */
 #include <Arduino_GFX_Library.h>
 #include <DHT.h>
 #include <ArduinoMqttClient.h>
 #include <WiFi.h>
 #include <time.h>
+#include "classificacao.h"
 #if __has_include("config.h")
 #include "config.h"
 #else
@@ -135,6 +136,7 @@ DHT dht(DHT_PIN, DHT_TYPE);
 Particle parts[NP];
 // ---------------- Estado ----------------
 float temp = NAN; // ultima leitura real
+float ultimaUmidade = NAN;
 float dispTemp = NAN; // valor interpolado exibido
 bool leituraValida = false;
 bool telaPronta = false;
@@ -143,7 +145,7 @@ unsigned long lastFrame = 0;
 int lastMercY = -1;
 uint16_t lastMercCol = 0;
 int lastValue = -999;
-int lastCat = -1;
+Condicao lastCat = Condicao::Confortavel;
 // ================= Funcoes de cor =================
 uint16_t lerp565(uint16_t a, uint16_t b, float t) {
   if (t < 0) t = 0;
@@ -155,28 +157,18 @@ uint16_t lerp565(uint16_t a, uint16_t b, float t) {
   int bl = ab + (int)((bb - ab) * t);
   return (uint16_t)((r << 11) | (g << 5) | bl);
 }
-uint16_t tempColor(float t) {
-  if (t <= 22.0f) return C_BLUE;
-  if (t < 23.0f) return lerp565(C_BLUE, C_GREEN, t - 22.0f);
-  if (t <= 25.0f) return C_GREEN;
-  if (t < 26.0f) return lerp565(C_GREEN, C_ORANGE, t - 25.0f);
-  return lerp565(C_ORANGE, C_RED, (t - 26.0f) / 9.0f); // 26 -> 35 C
-}
 uint16_t currentColor() {
-  return tempColor(dispTemp);
+  if (temp <= LIMITE_FRIO) return C_BLUE;
+  if (temp < LIMITE_CALOR) return C_GREEN;
+  return lerp565(C_ORANGE, C_RED, (temp - LIMITE_CALOR) / 5.0f);
 }
-// 0 = FRIO, 1 = LEGAL, 2 = QUENTE
-int calcCat(float t) {
-  if (t < 22.5f) return 0;
-  if (t < 25.5f) return 1;
-  return 2;
-}
+
 // ================= Particulas =================
 PType pickType() {
-  switch (calcCat(dispTemp)) {
-  case 0: return SNOW;
-  case 1: return LEAF;
-  default: return SUN;
+  switch (classificar(temp, ultimaUmidade)) {
+  case Condicao::Frio: return SNOW;
+  case Condicao::Calor: return SUN;
+  default: return LEAF;
   }
 }
 void spawn(Particle &p, bool anywhere) {
@@ -288,12 +280,12 @@ void drawThermoFrame() {
   }
   // faixas coloridas ao lado direito do tubo
   int bx = TUBE_CX + TUBE_OW / 2 + 3;
-  int yFrioTop = tempToY(22.5f);
-  int yLegalTop = tempToY(25.5f);
+  int yFrioTop = tempToY(LIMITE_FRIO);
+  int yConfortoTop = tempToY(LIMITE_CALOR);
   int yQuenteTop = tempToY(T_MAX);
   gfx->fillRect(bx, yFrioTop, 4, tempToY(T_MIN) - yFrioTop + 1, C_BLUE);
-  gfx->fillRect(bx, yLegalTop, 4, yFrioTop - yLegalTop, C_GREEN);
-  gfx->fillRect(bx, yQuenteTop, 4, yLegalTop - yQuenteTop, C_ORANGE);
+  gfx->fillRect(bx, yConfortoTop, 4, yFrioTop - yConfortoTop, C_GREEN);
+  gfx->fillRect(bx, yQuenteTop, 4, yConfortoTop - yQuenteTop, C_ORANGE);
 }
 void drawMercury(bool force) {
   int y = tempToY(dispTemp);
@@ -310,7 +302,7 @@ void drawMercury(bool force) {
   lastMercCol = col;
 }
 void drawValue(bool force) {
-  int v = (int)roundf(dispTemp);
+  int v = (int)roundf(temp);
   if (!force && v == lastValue) return;
   lastValue = v;
   gfx->fillRect(0, VALUE_Y - 2, SCR_W, 36, C_BG);
@@ -330,15 +322,17 @@ void drawValue(bool force) {
   gfx->print("C");
 }
 void drawStatus(bool force) {
-  int cat = calcCat(dispTemp);
+  Condicao cat = classificar(temp, ultimaUmidade);
   if (!force && cat == lastCat) return;
   lastCat = cat;
   const char *txt;
   uint16_t col;
   switch (cat) {
-  case 0: txt = "FRIO"; col = C_BLUE; break;
-  case 1: txt = "LEGAL"; col = C_GREEN; break;
-  default: txt = "QUENTE"; col = C_ORANGE; break;
+  case Condicao::Frio: txt = "FRIO"; col = C_BLUE; break;
+  case Condicao::Calor: txt = "CALOR"; col = C_ORANGE; break;
+  case Condicao::UmidadeAlta: txt = "UMIDADE ALTA"; col = C_ORANGE; break;
+  case Condicao::UmidadeBaixa: txt = "UMIDADE BAIXA"; col = C_ORANGE; break;
+  default: txt = "CONFORTAVEL"; col = C_GREEN; break;
   }
   gfx->fillRect(0, STATUS_Y - 2, SCR_W, 20, C_BG);
   gfx->setTextSize(2);
@@ -356,6 +350,7 @@ void readTemp() {
     leituraValida = false;
     return;
   }
+  ultimaUmidade = umidade;
   temp = t;
   if (!leituraValida) dispTemp = t;
   leituraValida = true;
@@ -366,6 +361,7 @@ void readTemp() {
 void setup() {
   Serial.begin(115200);
   delay(200);
+  Serial.println("IN1061 ESP32-C6 DHT11 ST7789 v2");
   pinMode(TFT_BL, OUTPUT);
   digitalWrite(TFT_BL, HIGH);
   telaPronta = gfx->begin();

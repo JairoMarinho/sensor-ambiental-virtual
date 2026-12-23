@@ -1,0 +1,12 @@
+{
+  "inicio_utc": "2026-12-23T00:16:21+00:00",
+  "duracao_s": 60.0,
+  "intervalo_sensor_s": 2.0,
+  "mensagens_esperadas": 30,
+  "mensagens_recebidas": 30,
+  "mensagens_unicas": 30,
+  "duplicatas": 0,
+  "completude_percentual": 100.0,
+  "latencia_media_s": 0.521,
+  "latencia_maxima_s": 1.368
+}

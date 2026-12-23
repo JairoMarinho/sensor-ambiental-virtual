@@ -4,6 +4,8 @@
 
 A aplicação acompanha temperatura e umidade em uma sala de aula. Uma leitura pode ficar de fora do gráfico quando o sensor mede a cada dois segundos e o navegador consulta apenas o valor mais recente a cada três. Para recuperar as medições intermediárias, o dashboard consulta também o histórico da plataforma.
 
+[Validação do sistema](docs/entrega-03.md) · [Dados e verificação dos experimentos](evidencias/README.md)
+
 ## Demonstração para avaliação
 
 A demonstração usa **3.747 medições reais** do DHT11 de 10/12/2026, incluídas em [exemplos/sala-2026-12-10.jsonl](exemplos/sala-2026-12-10.jsonl). Funciona sem a placa e sem credenciais Wi-Fi. Requer Python 3.10 ou superior e Eclipse Mosquitto disponível no PATH ou Docker com Compose em execução. No macOS ou Linux, execute no terminal:
@@ -29,8 +31,9 @@ Como alternativa, com o ambiente preparado, abra a pasta do repositório. Conect
 
 | Tarefa IN1061 | O que faz |
 | --- | --- |
+| Gravar o termômetro ESP32-C6 por USB (macOS) | Compila e grava a placa pelo Arduino IDE instalado em Aplicativos. Feche o monitor e encerre a tarefa do dashboard antes de informar a porta USB da placa. |
 | Dashboard ao vivo (USB + MQTT) | Abre o servidor na porta 8000 e publica as leituras da placa pelo computador. No Mac, use também ⇧⌘B. |
-| Mostrar bibliotecas e conferir leituras MQTT | Mostra as versões do ArduinoMqttClient e do Paho, a origem, dois horários distintos e os contadores. |
+| Mostrar bibliotecas e conferir leituras MQTT | Mostra as versões do Mosquitto local, do ArduinoMqttClient e do Paho, a origem, dois horários distintos e os contadores. |
 | Reproduzir a base real sem a placa | Inicia a demonstração histórica na porta 8001. |
 | Testes automatizados | Executa os testes locais. |
 
@@ -100,6 +103,8 @@ O servidor rejeita campos ausentes, tipos incorretos, datas sem fuso e valores f
 
 ## Configurar o termômetro ST7789 com MQTT
 
+A [regra do visor](firmware/termometro_st7789/classificacao.h) e a classificação da API usam a temperatura antes de arredondá-la para o visor. A partir de 30 °C a condição é calor e até 18 °C é frio. Entre esses limites, umidade a partir de 80% ou até 30% gera aviso de umidade alta ou baixa. Os demais casos recebem o rótulo convencional “Confortável”.
+
 O sketch usado na placa é [termometro_st7789.ino](firmware/termometro_st7789/termometro_st7789.ino).
 O diretório `firmware/esp32_c6` corresponde ao protótipo anterior com outra tela.
 
@@ -150,9 +155,9 @@ O ensaio de cinco minutos espera 150 mensagens e calcula:
 - quantidade recebida e quantidade única;
 - mensagens duplicadas;
 - completude percentual;
-- latência média e máxima entre coleta e consulta.
+- tempo médio e máximo entre a recepção USB no computador e a primeira consulta HTTP que recuperou cada registro.
 
-Use os horários de uma sessão ao vivo para calcular o atraso desde a aquisição. Esse cálculo não se aplica à reprodução de registros históricos.
+No modo USB, o horário do registro é atribuído pelo computador. O cálculo inclui a espera pela consulta e não mede o tempo entre a aquisição no DHT11 e a recepção USB. Na reprodução, o horário original é preservado e esse cálculo de atraso não se aplica.
 
 ## Teste rápido sem MQTT
 

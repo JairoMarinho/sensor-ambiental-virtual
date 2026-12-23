@@ -2,7 +2,11 @@
 from importlib.metadata import version
 import json
 from pathlib import Path
+import shutil
+import subprocess
 import time
+
+import paho.mqtt.client as mqtt
 from urllib.request import urlopen
 
 
@@ -12,14 +16,20 @@ def consultar(rota):
 
 
 def main():
+    broker = shutil.which("mosquitto") or "work/broker/build/src/mosquitto"
+    if Path(broker).is_file():
+        ajuda = subprocess.run([broker, "-h"], capture_output=True, text=True, timeout=4)
+        print("Broker local —", ajuda.stdout.splitlines()[0], "—", broker)
+    else:
+        print("Mosquitto local não encontrado. Verifique o contêiner ou o serviço externo.")
+    print("Cliente USB — Eclipse Paho", version("paho-mqtt"), "—", mqtt.__file__)
     biblioteca = Path.home() / "Documents/Arduino/libraries/ArduinoMqttClient"
     dados = biblioteca / "library.properties"
     if dados.is_file() and (biblioteca / "src/ArduinoMqttClient.h").is_file():
         info = dict(linha.split("=", 1) for linha in dados.read_text().splitlines() if "=" in linha)
-        print("ArduinoMqttClient", info["version"], "—", dados)
+        print("Cliente Wi-Fi opcional — ArduinoMqttClient", info["version"], "—", biblioteca / "src/ArduinoMqttClient.h")
     else:
         print("ArduinoMqttClient não encontrada na pasta padrão do Arduino.")
-    print("Eclipse Paho para Python", version("paho-mqtt"))
     fonte = consultar("fonte")
     print("Fonte:", fonte)
     if fonte != {"modo": "mqtt", "topico": "cidade/usb/ambiente"}:

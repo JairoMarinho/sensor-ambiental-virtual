@@ -28,6 +28,10 @@ class TesteSensorAmbiental(unittest.TestCase):
     def test_classificacao_das_condicoes_ambientais(self) -> None:
         classificar = SensorAmbientalVirtual.classificar
 
+        self.assertEqual(classificar(30.0, 80.0), "calor")
+        self.assertEqual(classificar(18.0, 30.0), "frio")
+        self.assertEqual(classificar(18.1, 80.0), "umidade_alta")
+        self.assertEqual(classificar(29.9, 30.0), "umidade_baixa")
         self.assertEqual(classificar(31.0, 50.0), "calor")
         self.assertEqual(classificar(17.0, 50.0), "frio")
         self.assertEqual(classificar(25.0, 85.0), "umidade_alta")

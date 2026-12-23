@@ -56,7 +56,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     analisador.add_argument("--url", default="http://127.0.0.1:8000/api/leitura")
     analisador.add_argument("--duration", type=float, default=60.0)
     analisador.add_argument("--poll-interval", type=float, default=1.0)
-    analisador.add_argument("--sensor-interval", type=float, default=5.0)
+    analisador.add_argument("--sensor-interval", type=float, default=2.0)
     analisador.add_argument(
         "--output",
         type=Path,
