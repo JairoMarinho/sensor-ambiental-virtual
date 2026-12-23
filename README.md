@@ -117,7 +117,10 @@ O diretório `firmware/esp32_c6` corresponde ao protótipo anterior com outra te
 7. Confira o registro em [leitura](http://127.0.0.1:8000/api/leitura), os contadores em [status](http://127.0.0.1:8000/api/status) e os últimos vinte registros em [histórico](http://127.0.0.1:8000/api/historico). As mensagens válidas ficam em `data/leituras-mqtt.jsonl`.
 
 O broker Eclipse Mosquitto pode ser executado localmente ou pelo Docker Compose.
-ArduinoMqttClient publica na placa. O servidor Python usa o cliente Paho, instalado com o projeto.
+
+**Modo USB testado.** O ESP32-C6 envia as medições do DHT11 ao computador pela porta USB. No computador, o publicador Python usa o Eclipse Paho para enviar as mensagens ao broker Eclipse Mosquitto no tópico `cidade/usb/ambiente` com QoS 1. Outro cliente Paho assina o tópico, grava as leituras e as disponibiliza pela API HTTP que o dashboard consulta.
+
+**Modo Wi-Fi opcional.** Com a rede e o broker configurados, o firmware pode usar a biblioteca ArduinoMqttClient para publicar diretamente a partir do ESP32-C6. Essa modalidade ainda requer validação física.
 
 ## Executar os testes automatizados
 
