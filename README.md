@@ -4,7 +4,7 @@
 
 A aplicação acompanha temperatura e umidade em uma sala de aula. Uma leitura pode ficar de fora do gráfico quando o sensor mede a cada dois segundos e o navegador consulta apenas o valor mais recente a cada três. Para recuperar as medições intermediárias, o dashboard consulta também o histórico da plataforma.
 
-[Artigo final em PDF](docs/artigo/IN1061-Jairo-Marinho.pdf) · [Projeto para o Overleaf](docs/artigo/IN1061-Overleaf.zip) · [Validação do sistema](docs/entrega-03.md) · [Dados e verificação dos experimentos](evidencias/README.md)
+[Artigo final em PDF](docs/artigo/IN1061-Jairo-Marinho.pdf) · [Validação do sistema](docs/entrega-03.md) · [Dados e verificação dos experimentos](evidencias/README.md)
 
 ## Demonstração para avaliação
 
